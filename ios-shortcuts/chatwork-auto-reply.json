@@ -1,0 +1,298 @@
+{
+  "name": "ChatWork Auto Reply",
+  "description": "ChatWorkで定型文の自動返信を行う（GAS経由）",
+  "version": "1.0.0",
+  "platform": "iOS",
+  "requirements": {
+    "ios_version": "14.0+",
+    "apps": ["ショートカット"],
+    "external_services": ["Google Apps Script", "ChatWork API"]
+  },
+  "setup_requirements": [
+    "ChatWork APIトークンの取得",
+    "Google Apps Scriptの設定とデプロイ",
+    "ショートカットアプリの信頼設定"
+  ],
+  "actions": [
+    {
+      "type": "メニューから選択",
+      "description": "返信タイプを選択",
+      "settings": {
+        "prompt": "返信タイプを選択してください",
+        "options": [
+          "ビジネス返信",
+          "カジュアル返信",
+          "時間外返信",
+          "会議中返信",
+          "時間帯自動判定",
+          "カスタム返信"
+        ]
+      },
+      "output_variable": "reply_type"
+    },
+    {
+      "type": "条件分岐",
+      "description": "カスタム返信の場合のみメッセージ入力",
+      "settings": {
+        "condition": "reply_type が 'カスタム返信' と等しい"
+      },
+      "true_actions": [
+        {
+          "type": "入力を要求",
+          "description": "カスタム返信メッセージを入力",
+          "settings": {
+            "input_type": "テキスト",
+            "prompt": "返信メッセージを入力してください",
+            "default_answer": "お疲れ様です。確認いたします。"
+          },
+          "output_variable": "custom_message"
+        }
+      ],
+      "false_actions": [
+        {
+          "type": "テキスト",
+          "description": "カスタムメッセージを空に設定",
+          "settings": {
+            "text": ""
+          },
+          "output_variable": "custom_message"
+        }
+      ]
+    },
+    {
+      "type": "テキスト",
+      "description": "GAS WebアプリのURLを設定",
+      "settings": {
+        "text": "YOUR_GAS_WEB_APP_URL"
+      },
+      "output_variable": "gas_url"
+    },
+    {
+      "type": "テキスト",
+      "description": "APIパラメータを構築",
+      "settings": {
+        "text": "action=send&type={reply_type_mapped}&message={custom_message}"
+      },
+      "output_variable": "api_params"
+    },
+    {
+      "type": "テキストを置き換え",
+      "description": "返信タイプをAPI用にマッピング",
+      "settings": {
+        "find_text": [
+          "ビジネス返信",
+          "カジュアル返信", 
+          "時間外返信",
+          "会議中返信",
+          "時間帯自動判定"
+        ],
+        "replace_with": [
+          "business",
+          "casual",
+          "afterHours", 
+          "meeting",
+          "timeBased"
+        ],
+        "input": "{reply_type}"
+      },
+      "output_variable": "reply_type_mapped"
+    },
+    {
+      "type": "URLの内容を取得",
+      "description": "GAS経由でChatWorkに自動返信を送信",
+      "settings": {
+        "url": "{gas_url}?{api_params}",
+        "method": "GET",
+        "headers": {
+          "Content-Type": "application/json"
+        }
+      },
+      "output_variable": "api_response"
+    },
+    {
+      "type": "テキストから辞書を取得",
+      "description": "APIレスポンスをJSONとして解析",
+      "settings": {
+        "text": "{api_response}"
+      },
+      "output_variable": "response_data"
+    },
+    {
+      "type": "辞書から値を取得",
+      "description": "送信ステータスを取得",
+      "settings": {
+        "dictionary": "{response_data}",
+        "key": "status"
+      },
+      "output_variable": "send_status"
+    },
+    {
+      "type": "条件分岐",
+      "description": "送信結果に応じて通知を表示",
+      "settings": {
+        "condition": "send_status が 'success' と等しい"
+      },
+      "true_actions": [
+        {
+          "type": "辞書から値を取得",
+          "description": "送信メッセージを取得",
+          "settings": {
+            "dictionary": "{response_data}",
+            "key": "message"
+          },
+          "output_variable": "sent_message"
+        },
+        {
+          "type": "通知を表示",
+          "description": "送信成功通知",
+          "settings": {
+            "title": "ChatWork自動返信完了",
+            "body": "メッセージを送信しました: {sent_message}"
+          }
+        }
+      ],
+      "false_actions": [
+        {
+          "type": "辞書から値を取得",
+          "description": "エラーメッセージを取得",
+          "settings": {
+            "dictionary": "{response_data}",
+            "key": "message"
+          },
+          "output_variable": "error_message"
+        },
+        {
+          "type": "通知を表示",
+          "description": "送信失敗通知",
+          "settings": {
+            "title": "ChatWork自動返信エラー",
+            "body": "送信に失敗しました: {error_message}"
+          }
+        }
+      ]
+    }
+  ],
+  "automation_settings": {
+    "triggers": [
+      {
+        "type": "時刻",
+        "description": "毎日18:00に時間帯自動判定で返信",
+        "settings": {
+          "time": "18:00",
+          "repeat": "毎日",
+          "run_immediately": true,
+          "reply_type": "時間帯自動判定"
+        }
+      },
+      {
+        "type": "時刻",
+        "description": "毎日12:00に会議中返信",
+        "settings": {
+          "time": "12:00",
+          "repeat": "平日のみ",
+          "run_immediately": true,
+          "reply_type": "会議中返信"
+        }
+      },
+      {
+        "type": "場所",
+        "description": "オフィスを出る時に時間外返信",
+        "settings": {
+          "location": "オフィス",
+          "event": "出発時",
+          "radius": "100m",
+          "reply_type": "時間外返信"
+        }
+      }
+    ]
+  },
+  "gas_configuration": {
+    "required_functions": [
+      "sendAutoReply",
+      "sendTimeBasedReply",
+      "doGet",
+      "testConfiguration"
+    ],
+    "api_endpoints": [
+      {
+        "path": "?action=send&type=business",
+        "description": "ビジネス返信を送信"
+      },
+      {
+        "path": "?action=send&type=casual",
+        "description": "カジュアル返信を送信"
+      },
+      {
+        "path": "?action=timeBased",
+        "description": "時間帯に応じた自動返信"
+      },
+      {
+        "path": "?action=test",
+        "description": "設定テスト"
+      }
+    ]
+  },
+  "setup_instructions": [
+    "1. ChatWork APIトークンを取得",
+    "2. Google Apps Scriptで提供されたコードを設定",
+    "3. GASをWebアプリとしてデプロイ",
+    "4. 'YOUR_GAS_WEB_APP_URL'を実際のURLに置き換え",
+    "5. ショートカットの実行権限を許可",
+    "6. 必要に応じてオートメーション設定を追加"
+  ],
+  "testing": [
+    {
+      "step": "GAS設定テスト",
+      "description": "GASのtestConfiguration関数を実行して設定を確認"
+    },
+    {
+      "step": "手動実行テスト", 
+      "description": "ショートカットを手動実行してChatWorkにメッセージが送信されることを確認"
+    },
+    {
+      "step": "オートメーションテスト",
+      "description": "時間ベースのオートメーションが正常に動作することを確認"
+    }
+  ],
+  "limitations": [
+    "ChatWork APIのレート制限（1時間あたり100リクエスト）",
+    "インターネット接続が必要",
+    "GASの実行時間制限（6分）",
+    "完全な自動化（メッセージ受信トリガー）は不可能"
+  ],
+  "troubleshooting": [
+    {
+      "problem": "GASからレスポンスが返らない",
+      "solutions": [
+        "GASのWebアプリURLが正しいか確認",
+        "GASのデプロイ設定を確認（実行ユーザー：自分、アクセス権限：全員）",
+        "ChatWork APIトークンとルームIDが正しく設定されているか確認"
+      ]
+    },
+    {
+      "problem": "ChatWorkにメッセージが送信されない",
+      "solutions": [
+        "ChatWork APIトークンの有効性を確認",
+        "ルームIDが正しいか確認",
+        "API制限に達していないか確認",
+        "ネットワーク接続を確認"
+      ]
+    },
+    {
+      "problem": "オートメーションが実行されない",
+      "solutions": [
+        "ショートカットの信頼設定を確認",
+        "オートメーション設定を見直し",
+        "iOSバージョンを確認",
+        "バッテリー残量を確認"
+      ]
+    }
+  ],
+  "security_notes": [
+    "ChatWork APIトークンは適切に管理し、第三者に漏洩しないよう注意",
+    "GASのWebアプリURLも機密情報として扱う",
+    "返信内容に個人情報や機密情報を含めない",
+    "定期的にAPIトークンを更新"
+  ]
+}
+

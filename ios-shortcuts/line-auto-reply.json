@@ -1,0 +1,207 @@
+{
+  "name": "LINE Auto Reply",
+  "description": "LINEで定型文の自動返信を行う",
+  "version": "1.0.0",
+  "platform": "iOS",
+  "requirements": {
+    "ios_version": "14.0+",
+    "apps": ["LINE", "ショートカット"]
+  },
+  "setup_requirements": [
+    "LINEアプリのパスコードロック無効化",
+    "対象者への事前メッセージ送信",
+    "ショートカットアプリの信頼設定"
+  ],
+  "actions": [
+    {
+      "type": "メニューから選択",
+      "description": "返信パターンを選択",
+      "settings": {
+        "prompt": "返信パターンを選択してください",
+        "options": [
+          "ビジネス返信",
+          "カジュアル返信",
+          "時間外返信",
+          "会議中返信",
+          "カスタム返信"
+        ]
+      },
+      "output_variable": "reply_pattern"
+    },
+    {
+      "type": "条件分岐",
+      "description": "選択されたパターンに応じて処理を分岐",
+      "settings": {
+        "condition": "reply_pattern"
+      },
+      "branches": {
+        "ビジネス返信": [
+          {
+            "type": "リストから項目を選択",
+            "description": "ビジネス用返信メッセージを選択",
+            "settings": {
+              "list": [
+                "お疲れ様です。確認いたします。",
+                "承知いたしました。対応いたします。",
+                "ありがとうございます。検討いたします。",
+                "お疲れ様です。後ほど回答いたします。"
+              ],
+              "select_multiple": false,
+              "select_all": false
+            },
+            "output_variable": "reply_message"
+          }
+        ],
+        "カジュアル返信": [
+          {
+            "type": "リストから項目を選択",
+            "description": "カジュアル用返信メッセージを選択",
+            "settings": {
+              "list": [
+                "了解です！",
+                "確認しました",
+                "ありがとうございます",
+                "わかりました"
+              ],
+              "select_multiple": false,
+              "select_all": false
+            },
+            "output_variable": "reply_message"
+          }
+        ],
+        "時間外返信": [
+          {
+            "type": "リストから項目を選択",
+            "description": "時間外用返信メッセージを選択",
+            "settings": {
+              "list": [
+                "お疲れ様です。明日確認いたします。",
+                "時間外のため、翌営業日に対応いたします。",
+                "お疲れ様でした。明日回答いたします。"
+              ],
+              "select_multiple": false,
+              "select_all": false
+            },
+            "output_variable": "reply_message"
+          }
+        ],
+        "会議中返信": [
+          {
+            "type": "リストから項目を選択",
+            "description": "会議中用返信メッセージを選択",
+            "settings": {
+              "list": [
+                "会議中のため、後ほど確認いたします。",
+                "会議終了後に対応いたします。",
+                "会議中につき、少々お待ちください。"
+              ],
+              "select_multiple": false,
+              "select_all": false
+            },
+            "output_variable": "reply_message"
+          }
+        ],
+        "カスタム返信": [
+          {
+            "type": "入力を要求",
+            "description": "カスタム返信メッセージを入力",
+            "settings": {
+              "input_type": "テキスト",
+              "prompt": "返信メッセージを入力してください",
+              "default_answer": "お疲れ様です。"
+            },
+            "output_variable": "reply_message"
+          }
+        ]
+      }
+    },
+    {
+      "type": "連絡先から選択",
+      "description": "送信先を選択",
+      "settings": {
+        "prompt": "送信先を選択してください",
+        "select_multiple": false
+      },
+      "output_variable": "recipient"
+    },
+    {
+      "type": "LINE",
+      "description": "LINEでメッセージを送信",
+      "settings": {
+        "recipient": "{recipient}",
+        "message": "{reply_message}"
+      }
+    },
+    {
+      "type": "通知を表示",
+      "description": "送信完了通知",
+      "settings": {
+        "title": "LINE自動返信完了",
+        "body": "メッセージを送信しました: {reply_message}"
+      }
+    }
+  ],
+  "automation_settings": {
+    "triggers": [
+      {
+        "type": "時刻",
+        "description": "毎日18:00に自動実行",
+        "settings": {
+          "time": "18:00",
+          "repeat": "毎日",
+          "run_immediately": true
+        }
+      },
+      {
+        "type": "場所",
+        "description": "オフィスを出る時に自動実行",
+        "settings": {
+          "location": "オフィス",
+          "event": "出発時",
+          "radius": "100m"
+        }
+      }
+    ]
+  },
+  "setup_instructions": [
+    "1. LINEアプリの設定でパスコードロックを無効化",
+    "2. 自動返信したい相手に1度手動でメッセージを送信",
+    "3. ショートカットアプリで信頼されていないショートカットを許可",
+    "4. 連絡先アプリへのアクセス権限を許可",
+    "5. 通知の表示権限を許可",
+    "6. 必要に応じてオートメーション設定を追加"
+  ],
+  "limitations": [
+    "iOSバージョンやLINEアプリのバージョンによって動作しない場合がある",
+    "パスコードロックを無効にする必要があるためセキュリティリスクがある",
+    "事前に手動でメッセージを送信する必要がある",
+    "完全な自動化（メッセージ受信トリガー）は不可能"
+  ],
+  "troubleshooting": [
+    {
+      "problem": "LINEメッセージが送信されない",
+      "solutions": [
+        "パスコードロックが無効になっているか確認",
+        "事前に手動でメッセージを送信したか確認",
+        "LINEアプリを再起動",
+        "iPhoneを再起動"
+      ]
+    },
+    {
+      "problem": "ショートカットが実行されない",
+      "solutions": [
+        "ショートカットの信頼設定を確認",
+        "必要な権限が許可されているか確認",
+        "iOSバージョンを確認",
+        "ショートカットアプリを再起動"
+      ]
+    }
+  ],
+  "security_notes": [
+    "パスコードロック無効化によるセキュリティリスクを理解して使用",
+    "返信内容に個人情報を含めない",
+    "定期的にパスコード設定を見直す",
+    "不要な場合は機能を無効化"
+  ]
+}
+
